@@ -1,4 +1,8 @@
-quotes.json
 *.log
 .env
 .env.*
+!.env.example
+.local-data/
+.netlify/
+node_modules/
+quotes.json

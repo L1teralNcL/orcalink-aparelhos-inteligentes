@@ -1,5 +1,7 @@
 # OrçaLink Aparelhos Inteligentes
 
+**Site publicado:** [orcalink-aparelhos-inteligentes.netlify.app](https://orcalink-aparelhos-inteligentes.netlify.app)
+
 O **OrçaLink Aparelhos Inteligentes** é uma plataforma digital para criação, compartilhamento e acompanhamento de orçamentos para projetos de automação residencial, comercial e empresarial.
 
 Foi criada para substituir orçamentos enviados isoladamente por PDF ou mensagens com informações desorganizadas. Com ela, vendedores podem montar propostas completas, disponibilizá-las por um link exclusivo e acompanhar quando o cliente visualiza o orçamento.
@@ -127,53 +129,57 @@ Esta versão utiliza:
 - HTML5.
 - CSS3.
 - JavaScript.
-- Node.js com servidor HTTP e API REST.
-- Persistência local em arquivo JSON.
+- Node.js com API REST executada localmente ou em Netlify Functions.
+- Netlify Blobs em produção e arquivo JSON ignorado pelo Git no desenvolvimento local.
 - Identificadores seguros para tokens dos links.
 - Mascaramento de documentos pessoais.
-- Hash criptográfico para proteção adicional do documento registrado.
+- Cookies `HttpOnly` para as sessões administrativas e de acesso aos orçamentos.
 
 ## Execução local
 
 Pré-requisito:
 
-- Node.js instalado.
+- Node.js 18 ou superior instalado.
 
-Execute na pasta do projeto:
+Na pasta do projeto, instale as dependências:
 
-```bash
-node server.js
+```sh
+npm install
 ```
 
-Depois, abra:
+Configure uma senha administrativa e um segredo de sessão. O segredo deve ter pelo menos 32 caracteres:
 
-```text
-http://localhost:4173
+```sh
+# PowerShell
+$env:ADMIN_PASSWORD = "defina-uma-senha-forte-com-12-caracteres-ou-mais"
+$env:ADMIN_SESSION_SECRET = (node -e "process.stdout.write(require('node:crypto').randomBytes(48).toString('hex'))")
+npm start
 ```
 
-## Persistência
+Execute `npm test` para rodar os testes focados da API.
 
-Os dados operacionais são armazenados localmente em `quotes.json`. Esse arquivo não é versionado no GitHub para evitar exposição de dados dos clientes e orçamentos.
+Abra `http://localhost:4173`. Os dados locais ficam em `.local-data/quotes.json`, fora dos arquivos publicados e ignorados pelo Git. As variáveis de ambiente precisam ser definidas novamente em cada novo terminal, ou carregadas por uma ferramenta local de gerenciamento de ambiente. Não use a senha de exemplo acima como senha real.
+O arquivo `.env.example` é apenas uma referência; o servidor Node não carrega arquivos `.env` automaticamente.
 
-Em uma implantação em produção, recomenda-se substituir o arquivo local por PostgreSQL ou outro banco gerenciado, utilizando HTTPS e armazenamento seguro das imagens.
+## Publicação no Netlify
 
-## Privacidade e uso responsável
+1. Envie o projeto para um repositório Git privado e conecte esse repositório no Netlify.
+2. Em **Site configuration → Environment variables**, cadastre `ADMIN_PASSWORD` e `ADMIN_SESSION_SECRET`. Use uma senha forte exclusiva e gere o segredo com `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"`. Não coloque valores reais no código nem no repositório.
+3. Faça o deploy pelo Netlify. O `netlify.toml` já define a pasta publicada, a Function e os redirecionamentos da API e das rotas da aplicação. Não é necessário comando de build para os arquivos estáticos.
+4. Acesse o endereço HTTPS do site; o painel solicitará a senha configurada. O Netlify Blobs armazena os orçamentos de forma persistente entre execuções das Functions.
 
-O registro de CPF e CNPJ deve ser utilizado conforme a legislação aplicacional e as regras internas da empresa, incluindo base legal adequada, política de privacidade, finalidade informada e prazo de retenção.
+Para testar com o ambiente Netlify local, instale a CLI, vincule o diretório ao site Netlify e execute `netlify dev`. A CLI precisa estar autenticada e o site precisa estar vinculado para oferecer o contexto de Blobs. O servidor `npm start` é a alternativa local independente; ele usa `.local-data/quotes.json` e não precisa de uma conta Netlify.
 
-O projeto atual mascara documentos na interface e no histórico compartilhado, mas dados pessoais devem receber controles adicionais antes de uso comercial em produção.
+Não publique arquivos de dados locais. O armazenamento de desenvolvimento está em `.local-data/`, bloqueado pelo `.gitignore`; a API de produção lê e grava apenas no Netlify Blobs. A configuração atual mantém o conjunto de orçamentos em um único objeto JSON; para grandes volumes ou muitas gravações simultâneas, planeje uma migração para um banco com transações.
 
-## Implantação
+## Segurança e privacidade
 
-O projeto pode ser publicado em serviços como Vercel, Render, Railway ou em servidor próprio com Node.js.
+- As rotas administrativas `/api/quotes` exigem uma sessão autenticada. A senha é verificada no servidor, e o cookie da sessão é assinado, `HttpOnly`, `SameSite=Lax` e `Secure` em produção.
+- Sem `ADMIN_PASSWORD` e `ADMIN_SESSION_SECRET` válidos, a API administrativa permanece indisponível. Configure ambos antes de usar o painel.
+- Os links públicos continuam funcionando com a identificação consentida. A API pública não retorna a lista de visitantes nem o histórico de visualizações.
+- CPF/CNPJ completo não é armazenado. Somente o documento mascarado é mantido para exibição ao administrador; hashes de documentos de versões anteriores são removidos quando os dados são lidos.
+- Netlify Blobs usa `us-east-2` por padrão. Avalie a localização e eventual transferência internacional de dados pessoais para atender à LGPD antes de usar dados reais.
+- Imagens de capa têm limite de 2 MB para caber nos limites de requisição da Function. Use imagens públicas por URL quando apropriado.
+- A aplicação registra nome, documento mascarado e informações de acesso após consentimento. Defina política de privacidade, finalidade e retenção de dados compatíveis com a LGPD antes do uso comercial. Não há retenção automática configurada.
 
-Para uso público real, recomenda-se ainda:
-
-- HTTPS obrigatório.
-- Banco de dados gerenciado.
-- Backup diário.
-- Variáveis de ambiente para segredo e configuração.
-- Autenticação segura para vendedores.
-- Armazenamento externo de imagens.
-- Logs e monitoramento.
-- Regras adicionais de proteção contra abuso dos links públicos.
+O site público está disponível em [orcalink-aparelhos-inteligentes.netlify.app](https://orcalink-aparelhos-inteligentes.netlify.app). Para futuras publicações, mantenha `ADMIN_PASSWORD` e `ADMIN_SESSION_SECRET` definidos nas variáveis de ambiente do Netlify; não armazene credenciais no repositório.

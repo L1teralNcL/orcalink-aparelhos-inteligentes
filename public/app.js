@@ -14,46 +14,19 @@ const icons = {
 
 const coverDefault = "https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=1400&q=82";
 
-const seedQuotes = [
-  {
-  id: 1, token: "q7M2p9xK4vL8nR5a", titulo: "Automação Residencial — Casa Horizonte", cliente: "Grupo Horizonte",
-  descricao: "Projeto completo de automação inteligente para conforto, segurança e controle dos ambientes.",
-    validade: "2026-12-20", ativo: true, cover: coverDefault, criado: "04 dez 2026",
-    options: [
-      { nome: "Essencial", descricao: "Automação dos principais ambientes da residência.", recomendada: false, items: [{descricao:"Central inteligente",quantidade:1,valor:2800},{descricao:"Interruptores inteligentes",quantidade:8,valor:180},{descricao:"Sensores de presença",quantidade:6,valor:220}] },
-      { nome: "Experiência Completa", descricao: "Automação integrada de luz, clima e segurança.", recomendada: true, items: [{descricao:"Central inteligente",quantidade:1,valor:2800},{descricao:"Interruptores inteligentes",quantidade:16,valor:180},{descricao:"Sensores de presença",quantidade:10,valor:220},{descricao:"Câmeras e fechadura inteligente",quantidade:1,valor:3800}] }
-    ],
-    views: [{quando:"Hoje, 09:42", dispositivo:"Celular",sessao:"a1"},{quando:"Hoje, 08:16", dispositivo:"Desktop",sessao:"a2"}]
-  },
-  {
-    id: 2, token: "m8H3k7D2xL9vP4sC", titulo: "Climatização Inteligente", cliente: "Restaurante Vitrô",
-    descricao: "Instalação de controle inteligente para ambientes internos e gestão centralizada.",
-    validade: "2026-12-15", ativo: true, cover: "https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=1400&q=82", criado: "02 dez 2026",
-    options: [
-      { nome: "Ambiente", descricao: "Controle climático por zonas e cenários.", recomendada: true, items: [{descricao:"Termostatos inteligentes",quantidade:6,valor:540},{descricao:"Central multi-zona",quantidade:1,valor:1800}] }
-    ],
-    views: []
-  },
-  {
-    id: 3, token: "n5R8w3F6jT1qB7yH", titulo: "Escritório Inteligente", cliente: "Tech & Motion",
-    descricao: "Sistema integrado para gestão de iluminação, acesso e ambientes corporativos.",
-    validade: "2026-11-28", ativo: true, cover: "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1400&q=82", criado: "28 nov 2026",
-    options: [
-      { nome: "Corporativo", descricao:"Automação completa para até 180 colaboradores.", recomendada:true, items:[{descricao:"Sistema de iluminação",quantidade:1,valor:4800},{descricao:"Controle de acesso",quantidade:4,valor:900}] }
-    ],
-    views: [{quando:"29 nov 2026, 15:20",dispositivo:"Desktop",sessao:"b1"}]
-  },
-  {
-    id: 4, token: "p2L6c9V8mS4dK7xA", titulo: "Segurança para Casa de Campo", cliente: "Casa Orquídea",
-    descricao: "Orçamento para monitoramento e controle remoto da residência.",
-    validade: "2026-10-30", ativo: false, cover: "https://images.unsplash.com/photo-1545259741-2ea3ebf03bb9?auto=format&fit=crop&w=1400&q=82", criado: "20 out 2026",
-    options: [{nome:"Evento Completo",descricao:"Linha completa para apresentação.",recomendada:true,items:[{descricao:"Som e operação",quantidade:1,valor:6200}]}],
-    views: [{quando:"22 out 2026, 11:10",dispositivo:"Celular",sessao:"c1"}]
-  }
-];
+function newQuoteToken() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(24)), byte => byte.toString(16).padStart(2, "0")).join("");
+}
 
-let quotes = JSON.parse(localStorage.getItem("aci_quotes") || "null") || seedQuotes;
+let quotes = [];
 let editingId = null;
+let adminAuthenticated = false;
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]);
+}
 
 const money = value => value.toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
 const optionTotal = option => option.items.reduce((sum,item) => sum + Number(item.quantidade || 0) * Number(item.valor || item.valor_unitario || 0), 0);
@@ -70,14 +43,21 @@ const quoteStatus = quote => {
 const statusLabel = quote => ({active:"Ativo",inactive:"Inativo",expired:"Expirado"})[quoteStatus(quote)];
 
 async function save() {
-  localStorage.setItem("aci_quotes", JSON.stringify(quotes));
   try {
-    await fetch("/api/quotes/bulk", {
+    const response = await fetch("/api/quotes/bulk", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(quotes)
     });
-  } catch {}
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || "Não foi possível salvar");
+    }
+    return true;
+  } catch (error) {
+    toast(error.message || "Não foi possível salvar. Verifique sua conexão.");
+    return false;
+  }
 }
 
 function toast(message) {
@@ -107,7 +87,7 @@ function shell(title, content, active = "quotes") {
     <main class="main">
       <header class="topbar">
         <div style="display:flex;align-items:center;gap:10px"><button class="btn mobile-menu" id="mobileMenu">${icons.menu}</button><h1>${title}</h1></div>
-        <div class="topbar-actions">${active==="quotes"?`<button class="btn btn-primary" data-action="new">${icons.plus}<span>Novo orçamento</span></button>`:""}</div>
+        <div class="topbar-actions">${active==="quotes"?`<button class="btn btn-primary" data-action="new">${icons.plus}<span>Novo orçamento</span></button>`:""}<button class="btn" data-logout>Sair</button></div>
       </header>
       <div class="content">${content}</div>
     </main>
@@ -253,7 +233,7 @@ function dashboardPage() {
         <div class="panel-head"><h2>Atividade recente</h2></div>
         <div class="panel-body">
           ${quotes.flatMap(q=>(q.views||[]).map(v=>({q,v}))).slice(-5).reverse().map(({q,v})=>`
-            <div class="activity-row"><div class="activity-dot"></div><div><strong>${v.nome || "Acesso sem identificação"}</strong><span>${q.titulo} · ${v.quando} · ${v.dispositivo}</span></div></div>`).join("") || `<div class="empty">Nenhuma atividade registrada</div>`}
+            <div class="activity-row"><div class="activity-dot"></div><div><strong>${escapeHtml(v.nome || "Acesso sem identificação")}</strong><span>${q.titulo} · ${v.quando} · ${v.dispositivo}</span></div></div>`).join("") || `<div class="empty">Nenhuma atividade registrada</div>`}
         </div>
       </section>
       <section class="panel">
@@ -261,8 +241,8 @@ function dashboardPage() {
         <div class="panel-body visitor-list">
           ${identifiedVisitors.map(({q,v})=>`
             <button class="visitor-row" data-visitor-quote="${q.id}">
-              <span class="visitor-avatar">${String(v.nome).split(" ").map(n=>n[0]).slice(0,2).join("").toUpperCase()}</span>
-              <span class="visitor-info"><strong>${v.nome}</strong><small>${(v.tipoDocumento || "cpf").toUpperCase()} ${v.documentoMascarado || v.cpfMascarado || "não informado"} · ${v.quando}</small></span>
+              <span class="visitor-avatar">${escapeHtml(String(v.nome).split(" ").map(n=>n[0]).slice(0,2).join("").toUpperCase())}</span>
+              <span class="visitor-info"><strong>${escapeHtml(v.nome)}</strong><small>${(v.tipoDocumento || "cpf").toUpperCase()} ${v.documentoMascarado || v.cpfMascarado || "não informado"} · ${v.quando}</small></span>
               <span class="visitor-project">${q.titulo}</span>
             </button>`).join("") || `<div class="empty">Nenhum visitante identificado</div>`}
         </div>
@@ -318,7 +298,10 @@ function copyLink(id) {
 async function toggleQuote(id) {
   const q = quotes.find(x => x.id===id);
   q.ativo = !q.ativo;
-  await save();
+  if (!await save()) {
+    q.ativo = !q.ativo;
+    return;
+  }
   renderRows();
   window.dispatchEvent(new CustomEvent("quotes-updated"));
   toast(q.ativo ? "Orçamento ativado" : "Orçamento desativado");
@@ -326,8 +309,12 @@ async function toggleQuote(id) {
 
 async function deleteQuote(id) {
   if (!confirm("Excluir este orçamento? Os registros de visualização também serão removidos.")) return;
+  const previousQuotes = quotes;
   quotes = quotes.filter(q => q.id!==id);
-  await save();
+  if (!await save()) {
+    quotes = previousQuotes;
+    return;
+  }
   window.dispatchEvent(new CustomEvent("quotes-updated"));
   quotesPage();
   toast("Orçamento excluído");
@@ -343,7 +330,7 @@ function detail(id) {
       <section class="panel">
         <div class="panel-head"><h2>Histórico de visualizações</h2><span class="badge badge-${quoteStatus(q)}">${statusLabel(q)}</span></div>
         <div class="panel-body">
-          ${q.views?.length ? q.views.map(v=>`<div class="history-row"><strong>${v.nome || "Visitante identificado"}<br><small>${(v.tipoDocumento || "cpf").toUpperCase()} ${v.documentoMascarado || v.cpfMascarado || ""}</small></strong><span>${v.dispositivo}</span><span>${v.quando}</span></div>`).join("") : `<div class="empty">Nenhuma visualização registrada</div>`}
+          ${q.views?.length ? q.views.map(v=>`<div class="history-row"><strong>${escapeHtml(v.nome || "Visitante identificado")}<br><small>${(v.tipoDocumento || "cpf").toUpperCase()} ${v.documentoMascarado || v.cpfMascarado || ""}</small></strong><span>${v.dispositivo}</span><span>${v.quando}</span></div>`).join("") : `<div class="empty">Nenhuma visualização registrada</div>`}
         </div>
       </section>
       <section class="panel identified-quote-panel">
@@ -351,8 +338,8 @@ function detail(id) {
         <div class="panel-body">
           ${(q.leads||[]).slice().reverse().map(lead=>`
             <div class="identified-row">
-              <span class="visitor-avatar">${String(lead.nome).split(" ").map(n=>n[0]).slice(0,2).join("").toUpperCase()}</span>
-              <div><strong>${lead.nome}</strong><span>${(lead.tipoDocumento || "cpf").toUpperCase()} ${lead.documentoMascarado || lead.cpfMascarado}</span></div>
+              <span class="visitor-avatar">${escapeHtml(String(lead.nome).split(" ").map(n=>n[0]).slice(0,2).join("").toUpperCase())}</span>
+              <div><strong>${escapeHtml(lead.nome)}</strong><span>${(lead.tipoDocumento || "cpf").toUpperCase()} ${lead.documentoMascarado || lead.cpfMascarado}</span></div>
               <span>${lead.identificadoEm}</span>
             </div>`).join("") || `<div class="empty">Nenhuma pessoa identificada</div>`}
         </div>
@@ -385,7 +372,7 @@ function detail(id) {
 function editor(id = null) {
   editingId = id;
   const q = id ? quotes.find(x=>x.id===id) : {
-    id: Date.now(), token: Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2),
+    id: Date.now(), token: newQuoteToken(),
     titulo:"", cliente:"", descricao:"", validade:"", ativo:true, cover:"",
     criado:new Date().toLocaleDateString("pt-BR",{day:"2-digit",month:"short",year:"numeric"}),
     options:[{nome:"Opção A",descricao:"",recomendada:true,items:[{descricao:"",quantidade:1,valor:0}]}],
@@ -417,7 +404,7 @@ function editor(id = null) {
           <div class="form-section-head"><h3>Imagem de capa</h3></div>
           <div class="form-section-body">
             <div class="cover-upload" id="coverPreview" style="${q.cover?`background-image:url('${q.cover}')`:""}">
-              ${q.cover?"":`<div><strong>Adicionar imagem</strong><br><span>JPG ou PNG até 5 MB</span><br><button class="btn" id="coverBtn" style="margin-top:10px">Selecionar arquivo</button></div>`}
+              ${q.cover?"":`<div><strong>Adicionar imagem</strong><br><span>JPG ou PNG até 2 MB</span><br><button class="btn" id="coverBtn" style="margin-top:10px">Selecionar arquivo</button></div>`}
             </div>
             <input type="file" id="coverFile" accept="image/png,image/jpeg" hidden>
           </div>
@@ -434,7 +421,7 @@ function editor(id = null) {
   document.getElementById("coverPreview").onclick = e => { if(q.cover || e.target.closest("button")) document.getElementById("coverFile").click(); };
   document.getElementById("coverFile").onchange = e => {
     const file=e.target.files[0]; if(!file)return;
-    if(file.size>5*1024*1024){toast("A imagem deve ter até 5 MB");return;}
+    if(file.size>2*1024*1024){toast("A imagem deve ter até 2 MB");return;}
     const reader=new FileReader(); reader.onload=()=>{q.cover=reader.result;document.getElementById("coverPreview").style.backgroundImage=`url('${reader.result}')`;document.getElementById("coverPreview").innerHTML="";}; reader.readAsDataURL(file);
   };
   document.getElementById("saveQuote").onclick = async () => {
@@ -445,7 +432,10 @@ function editor(id = null) {
     q.ativo=document.getElementById("ativo").value==="true";
     if(!q.titulo||!q.cliente){toast("Preencha título e cliente");return;}
     if(id) quotes=quotes.map(x=>x.id===id?q:x); else { q.cover=q.cover||coverDefault; quotes.unshift(q); }
-    await save();
+    if (!await save()) {
+      await refreshQuotes();
+      return;
+    }
     window.dispatchEvent(new CustomEvent("quotes-updated"));
     location.hash=`#/quote/${q.id}`;
   };
@@ -497,9 +487,7 @@ async function publicPage(id, token) {
     }
     q = await response.json();
   } catch {
-    const localQuote = quotes.find(x => x.id === id && x.token === token);
-    if (!localQuote) return invalidPage("Link inválido");
-    q = localQuote;
+    return invalidPage("Não foi possível carregar o orçamento");
   }
   document.getElementById("app").innerHTML=`<main class="public-page">
     <div class="public-cover" style="background-image:url('${q.cover||coverDefault}')">
@@ -610,27 +598,61 @@ function bindShell(){
     button.addEventListener("click",()=>location.hash=button.dataset.route);
   });
   document.getElementById("mobileMenu")?.addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
+  document.querySelector("[data-logout]")?.addEventListener("click",async()=>{
+    try { await fetch("/api/admin/session",{method:"DELETE"}); } catch {}
+    adminAuthenticated=false;
+    quotes=[];
+    location.hash="#/login";
+    login();
+  });
 }
 
 function login() {
   document.getElementById("app").innerHTML=`<main class="login-page">
     <section class="login-hero"><div class="brand"><div class="brand-mark">OI</div><div class="brand-name">OrçaLink<small>APARELHOS INTELIGENTES</small></div></div><div class="login-hero-copy"><h1>Orçamentos inteligentes para projetos inteligentes.</h1><p>Crie propostas claras, acompanhe o interesse dos seus clientes e mantenha cada projeto atualizado em um único link.</p></div></section>
-    <section class="login-box"><h2>Bem-vindo</h2><p>Acesse o painel de orçamentos</p><div class="field"><label>E-mail</label><input id="email" type="email" value="admin@orcalink.com"></div><div class="field"><label>Senha</label><input id="password" type="password" value="••••••••"></div><button class="btn btn-primary" id="loginBtn">Entrar no painel</button></section>
+    <section class="login-box"><h2>Bem-vindo</h2><p>Acesse o painel de orçamentos</p><div class="field"><label>Senha de administrador</label><input id="password" type="password" autocomplete="current-password"></div><div id="loginError" class="identification-error"></div><button class="btn btn-primary" id="loginBtn">Entrar no painel</button></section>
   </main>`;
-  document.getElementById("loginBtn").onclick=()=>location.hash="#/overview";
+  document.getElementById("loginBtn").onclick=async()=>{
+    const button=document.getElementById("loginBtn");
+    const error=document.getElementById("loginError");
+    button.disabled=true;
+    error.textContent="";
+    try {
+      const response=await fetch("/api/admin/session",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({password:document.getElementById("password").value})
+      });
+      const result=await response.json();
+      if(!response.ok) throw new Error(result.error||"Não foi possível entrar");
+      adminAuthenticated=true;
+      location.hash="#/overview";
+    } catch(exception) {
+      error.textContent=exception.message||"Não foi possível conectar ao servidor";
+      button.disabled=false;
+    }
+  };
 }
 
 async function refreshQuotes() {
   try {
     const response = await fetch("/api/quotes");
-    if (response.ok) {
-      const serverQuotes = await response.json();
-      if (Array.isArray(serverQuotes)) {
-        quotes = serverQuotes;
-        localStorage.setItem("aci_quotes", JSON.stringify(quotes));
-      }
+    if (response.status === 401) {
+      adminAuthenticated = false;
+      return false;
     }
-  } catch {}
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || "Não foi possível carregar os orçamentos");
+    }
+    const serverQuotes = await response.json();
+    if (!Array.isArray(serverQuotes)) throw new Error("Resposta inválida ao carregar os orçamentos");
+    quotes = serverQuotes;
+    return true;
+  } catch (error) {
+    toast(error.message || "Não foi possível conectar ao servidor");
+    return false;
+  }
 }
 
 async function route() {
@@ -639,39 +661,56 @@ async function route() {
     const parts=hash.split("?t=");
     const id=Number(parts[0].split("/")[2]);
     publicPage(id,parts[1]);
-  } else if(hash==="/login") login();
-  else if(hash==="/new") editor();
+    return;
+  }
+  if(hash==="/login") {
+    adminAuthenticated=false;
+    login();
+    return;
+  }
+  let quotesRefreshed=false;
+  if(!adminAuthenticated) {
+    let authenticationError = "";
+    try {
+      const response=await fetch("/api/admin/session");
+      adminAuthenticated=response.ok;
+      if (!response.ok && response.status !== 401) {
+        const result=await response.json();
+        authenticationError=result.error||"Não foi possível verificar a sessão";
+      }
+    } catch {
+      adminAuthenticated=false;
+      authenticationError="Não foi possível conectar ao servidor";
+    }
+    if(!adminAuthenticated) {
+      location.hash="#/login";
+      login();
+      if(authenticationError) document.getElementById("loginError").textContent=authenticationError;
+      return;
+    }
+    quotesRefreshed=await refreshQuotes();
+  }
+  if(hash==="/new") editor();
   else if(hash.startsWith("/edit/")) editor(Number(hash.split("/")[2]));
   else if(hash.startsWith("/quote/")) detail(Number(hash.split("/")[2]));
   else {
-    await refreshQuotes();
-    if(hash==="/dashboard") dashboardPage();
+    if(!quotesRefreshed) await refreshQuotes();
+    if(!adminAuthenticated) {
+      location.hash="#/login";
+      login();
+    } else if(hash==="/dashboard") dashboardPage();
     else if(hash==="/quotes") quotesPage();
     else overviewPage();
   }
 }
 
 async function initializeApp() {
-  try {
-    const response = await fetch("/api/quotes");
-    if (response.ok) {
-      const serverQuotes = await response.json();
-      if (serverQuotes.length) {
-        quotes = serverQuotes;
-        localStorage.setItem("aci_quotes", JSON.stringify(quotes));
-      } else {
-        quotes = JSON.parse(localStorage.getItem("aci_quotes") || "null") || seedQuotes;
-        await save();
-      }
-    }
-  } catch {}
-
   window.addEventListener("hashchange",route);
   window.addEventListener("quotes-updated", () => route());
   setInterval(() => {
     const hash = location.hash.replace(/^#/,"") || "/";
     if (hash === "/dashboard" || hash === "/overview" || hash === "/quotes" || hash === "/") route();
-  }, 2000);
+  }, 30000);
   route();
 }
 

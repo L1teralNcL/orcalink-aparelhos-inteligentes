@@ -1,0 +1,16 @@
+{
+  "name": "orcalink-aparelhos-inteligentes",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plataforma de orçamentos OrçaLink para publicação no Netlify",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
