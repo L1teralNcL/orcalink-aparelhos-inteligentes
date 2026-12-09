@@ -69,6 +69,22 @@ function toast(message) {
   setTimeout(() => el.remove(), 2600);
 }
 
+function showSaveSuccess() {
+  const dialog = document.createElement("dialog");
+  dialog.className = "save-success-dialog";
+  dialog.setAttribute("aria-labelledby", "saveSuccessTitle");
+  dialog.innerHTML = `
+    <h2 id="saveSuccessTitle">Orçamento Salvo!</h2>
+    <p>Ele estará presete no Dashboard e na sessão de Orçamento!</p>
+    <button class="btn btn-primary" type="button">Fechar</button>
+  `;
+  document.body.appendChild(dialog);
+  dialog.querySelector("button").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.showModal();
+  dialog.querySelector("button").focus();
+}
+
 const toastStyle = document.createElement("style");
 toastStyle.textContent = ".toast{position:fixed;right:24px;bottom:24px;z-index:100;background:#17202b;color:#fff;border-radius:8px;padding:12px 16px;box-shadow:0 10px 30px rgba(0,0,0,.18);font-size:13px}";
 document.head.appendChild(toastStyle);
@@ -436,6 +452,7 @@ function editor(id = null) {
       await refreshQuotes();
       return;
     }
+    showSaveSuccess();
     window.dispatchEvent(new CustomEvent("quotes-updated"));
     location.hash=`#/quote/${q.id}`;
   };

@@ -496,3 +496,31 @@ tbody tr:hover { background: #fcfdfe; }
   .company-banner h2 { font-size: 20px; }
   .company-services, .brand-cards, .product-list { grid-template-columns: 1fr; }
 }
+dialog.save-success-dialog {
+  width: min(440px, calc(100% - 32px));
+  padding: 32px 28px 24px;
+  border: 0;
+  border-radius: 16px;
+  color: var(--ink);
+  text-align: center;
+  box-shadow: 0 24px 80px rgba(10, 25, 45, 0.25);
+}
+
+dialog.save-success-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+dialog.save-success-dialog h2 {
+  margin: 0 0 12px;
+  font-family: "Manrope", sans-serif;
+  font-size: 22px;
+}
+
+dialog.save-success-dialog p {
+  margin: 0 0 24px;
+  line-height: 1.6;
+}
+
+dialog.save-success-dialog .btn {
+  min-width: 120px;
+}
