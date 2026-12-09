@@ -497,13 +497,19 @@ tbody tr:hover { background: #fcfdfe; }
   .company-services, .brand-cards, .product-list { grid-template-columns: 1fr; }
 }
 dialog.save-success-dialog {
-  width: min(440px, calc(100% - 32px));
-  padding: 32px 28px 24px;
+  width: min(520px, calc(100% - 32px));
+  min-height: 330px;
+  max-height: calc(100vh - 32px);
+  padding: 40px;
   border: 0;
   border-radius: 16px;
   color: var(--ink);
   text-align: center;
   box-shadow: 0 24px 80px rgba(10, 25, 45, 0.25);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
 }
 
 dialog.save-success-dialog::backdrop {
@@ -511,16 +517,34 @@ dialog.save-success-dialog::backdrop {
 }
 
 dialog.save-success-dialog h2 {
-  margin: 0 0 12px;
+  margin: 0 0 18px;
   font-family: "Manrope", sans-serif;
-  font-size: 22px;
+  font-size: 30px;
 }
 
 dialog.save-success-dialog p {
-  margin: 0 0 24px;
+  max-width: 430px;
+  margin: 0 0 30px;
+  font-size: 19px;
   line-height: 1.6;
 }
 
 dialog.save-success-dialog .btn {
-  min-width: 120px;
+  min-width: 140px;
+  min-height: 46px;
+}
+
+@media (max-width: 520px) {
+  dialog.save-success-dialog {
+    min-height: 290px;
+    padding: 28px 22px;
+  }
+
+  dialog.save-success-dialog h2 {
+    font-size: 25px;
+  }
+
+  dialog.save-success-dialog p {
+    font-size: 17px;
+  }
 }
